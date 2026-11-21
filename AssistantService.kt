@@ -1,61 +1,72 @@
-package com.yamusai.assistant
+package com.yamusai
 
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 
 class AssistantService : Service() {
+
     companion object {
-        private const val CHANNEL_ID = "yamusai_assistant"
-        private const val NOTIFICATION_ID = 7001
+        const val ACTION_START = "com.yamusai.action.START"
+        private const val CHANNEL_ID = "yamusai_service"
+        private const val NOTIFICATION_ID = 1001
     }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Stage 1 only: service lifecycle and persistent notification.
-        // Microphone capture and Arabic wake-word detection are intentionally not
-        // claimed as implemented until a tested offline Arabic model is integrated.
+        if (intent?.action == ACTION_START || intent == null) {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
         return START_STICKY
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onDestroy() {
-        super.onDestroy()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID, "خدمة يا مساعد", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID,
+                "خدمة يا مساعد",
+                NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "إشعار دائم عند تشغيل خدمة المساعد"
+                description = "إشعار يوضح أن خدمة يا مساعد تعمل"
             }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(channel)
         }
     }
 
     private fun buildNotification(): Notification {
+        val openAppIntent = Intent(this, MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+
         return builder
             .setContentTitle("يا مساعد يعمل")
-            .setContentText("الخدمة التأسيسية نشطة؛ الاستماع لكلمة التنبيه غير مفعّل بعد.")
+            .setContentText("الخدمة الأساسية نشطة. الاستماع الصوتي غير مفعّل في هذه النسخة.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentIntent(pendingIntent)
             .setOngoing(true)
             .build()
     }
+
+    override fun onBind(intent: Intent?): IBinder? = null
 }

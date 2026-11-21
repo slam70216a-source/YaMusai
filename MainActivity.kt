@@ -1,19 +1,17 @@
-package com.yamusai.assistant
+package com.yamusai
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.ComponentActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 
-class MainActivity : ComponentActivity() {
-    private val requestCode = 410
+class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,60 +19,55 @@ class MainActivity : ComponentActivity() {
         val title = TextView(this).apply {
             text = "يا مساعد"
             textSize = 28f
-            setPadding(0, 24, 0, 12)
+            gravity = Gravity.CENTER
         }
-        val info = TextView(this).apply {
-            text = "النسخة التأسيسية. شغّل الخدمة يدوياً أولاً. اكتشاف كلمة التنبيه العربية لم يُفعّل بعد."
+
+        val description = TextView(this).apply {
+            text = "النسخة التأسيسية 0.1.0\nهذه النسخة لا تستمع إلى كلمة التنبيه بعد."
             textSize = 16f
+            gravity = Gravity.CENTER
         }
-        val start = Button(this).apply {
+
+        val startButton = Button(this).apply {
             text = "تشغيل الخدمة"
-            setOnClickListener { requestPermissionsAndStart() }
+            setOnClickListener {
+                requestNotificationPermissionIfNeeded()
+                val intent = Intent(this@MainActivity, AssistantService::class.java)
+                    .setAction(AssistantService.ACTION_START)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            }
         }
-        val stop = Button(this).apply {
+
+        val stopButton = Button(this).apply {
             text = "إيقاف الخدمة"
-            setOnClickListener { stopService(Intent(this@MainActivity, AssistantService::class.java)) }
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, AssistantService::class.java))
+            }
         }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 32, 28, 24)
+            gravity = Gravity.CENTER
+            setPadding(32, 48, 32, 48)
             addView(title)
-            addView(info)
-            addView(start)
-            addView(stop)
+            addView(description)
+            addView(startButton)
+            addView(stopButton)
         }
+
         setContentView(layout)
+        requestNotificationPermissionIfNeeded()
     }
 
-    private fun requestPermissionsAndStart() {
-        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
-
-        val missing = needed.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
-        if (missing.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode)
-        } else {
-            startAssistant()
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == this.requestCode &&
-            grantResults.isNotEmpty() &&
-            grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-            startAssistant()
-        }
-    }
-
-    private fun startAssistant() {
-        ContextCompat.startForegroundService(
-            this, Intent(this, AssistantService::class.java)
-        )
     }
 }
